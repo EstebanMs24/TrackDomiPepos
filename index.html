@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TrackDomicilios — Monitor en Tiempo Real</title>
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <!-- Leaflet Heatmap Plugin -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.min.js"></script>
+  
+  <!-- Estilos propios -->
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════
+     LOGIN PAGE
+═════════════════════════════════════════════════════ -->
+<div id="login-page" class="page active">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="icon">
+        <svg width="30" height="30" fill="none" viewBox="0 0 24 24">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="white"/>
+        </svg>
+      </div>
+      <h1>TrackDomicilios</h1>
+      <p>Sistema de monitoreo en tiempo real</p>
+    </div>
+
+    <div id="login-error" class="error-msg">
+      ⚠️ Correo o contraseña incorrectos
+    </div>
+
+    <div class="form-group">
+      <label for="email-input">Correo electrónico</label>
+      <input type="email" id="email-input" placeholder="correo@ejemplo.com" autocomplete="email">
+    </div>
+
+    <div class="form-group">
+      <label for="password-input">Contraseña</label>
+      <input type="password" id="password-input" placeholder="••••••">
+    </div>
+
+    <button class="btn btn-primary" id="login-btn">
+      <span class="btn-text">Ingresar</span>
+      <span class="btn-loader" style="display:none;">⏳</span>
+    </button>
+
+    <details class="test-accounts">
+      <summary>Ver cuentas de prueba</summary>
+      <div class="account-list" id="accounts-list"></div>
+    </details>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     ADMIN DASHBOARD (MEJORADO)
+═════════════════════════════════════════════════════ -->
+<div id="admin-page" class="page">
+  <nav class="navbar">
+    <div class="navbar-brand">
+      <svg width="20" height="20" fill="none" viewBox="0 0 24 24">
+        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="#2563eb"/>
+      </svg>
+      TrackDomicilios
+    </div>
+
+    <div class="nav-tabs">
+      <button class="nav-tab active" data-tab="monitoreo">📍 Monitoreo</button>
+      <button class="nav-tab" data-tab="resumen">📊 Resumen del día</button>
+      <button class="nav-tab" data-tab="rendimiento">⭐ Rendimiento</button>
+    </div>
+
+    <div class="live-badge" id="live-indicator">
+      <div class="live-dot"></div>
+      <span>En vivo</span>
+    </div>
+
+    <div class="navbar-right">
+      <div class="notification-bell" id="notification-bell">
+        🔔
+        <span class="notification-badge" id="notification-count" style="display:none;">0</span>
+      </div>
+      <span class="user-badge" id="admin-user-name">—</span>
+      <button class="btn btn-sm btn-outline" onclick="handleLogout()">Cerrar sesión</button>
+    </div>
+  </nav>
+
+  <!-- Contenedor de pestañas -->
+  <div class="admin-tabs-container">
+    
+    <!-- TAB 1: MONITOREO EN VIVO -->
+    <div class="tab-content active" id="tab-monitoreo">
+      <div class="admin-body">
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <h2>Domiciliarios</h2>
+            <div class="sidebar-stats">
+              <span class="stat-pill stat-active" id="active-count">0 activos</span>
+              <span class="stat-pill stat-inactive" id="inactive-count">0 inactivos</span>
+            </div>
+          </div>
+          
+          <!-- Filtro de búsqueda -->
+          <div class="search-box">
+            <input type="text" id="driver-search" placeholder="🔍 Buscar domiciliario...">
+          </div>
+          
+          <div class="driver-list" id="driver-list"></div>
+          
+          <!-- Toggle Mapa de Calor -->
+          <div class="sidebar-footer">
+            <button class="btn btn-sm btn-outline" id="toggle-heatmap">
+              🔥 Mostrar mapa de calor
+            </button>
+          </div>
+        </aside>
+
+        <div class="map-wrapper">
+          <div class="map-overlay" id="map-overlay-status">
+            <div class="live-dot"></div>
+            <span id="overlay-text">Monitoreo en vivo</span>
+            <span id="overlay-count"></span>
+          </div>
+          
+          <!-- Panel de alertas flotante -->
+          <div class="alerts-panel" id="alerts-panel" style="display:none;">
+            <div class="alerts-header">
+              <span>⚠️ Alertas activas</span>
+              <button class="btn-icon" onclick="clearAllAlerts()">✕</button>
+            </div>
+            <div class="alerts-list" id="alerts-list"></div>
+          </div>
+          
+          <div id="map"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: RESUMEN DEL DÍA -->
+    <div class="tab-content" id="tab-resumen">
+      <div class="resumen-container">
+        <div class="resumen-header">
+          <h2>Resumen del día</h2>
+          <p class="text-muted">Métricas clave de la operación de hoy</p>
+        </div>
+
+        <!-- KPIs Principales -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-icon">📦</div>
+            <div class="kpi-content">
+              <div class="kpi-label">Pedidos Totales</div>
+              <div class="kpi-value" id="kpi-total-pedidos">0</div>
+              <div class="kpi-trend" id="trend-total"></div>
+            </div>
+          </div>
+          
+          <div class="kpi-card success">
+            <div class="kpi-icon">✅</div>
+            <div class="kpi-content">
+              <div class="kpi-label">Entregados</div>
+              <div class="kpi-value" id="kpi-entregados">0</div>
+              <div class="kpi-subtle">Pedidos completados</div>
+            </div>
+          </div>
+          
+          <div class="kpi-card warning">
+            <div class="kpi-icon">⏳</div>
+            <div class="kpi-content">
+              <div class="kpi-label">Pendientes</div>
+              <div class="kpi-value" id="kpi-pendientes">0</div>
+              <div class="kpi-subtle">En curso o asignados</div>
+            </div>
+          </div>
+          
+          <div class="kpi-card info">
+            <div class="kpi-icon">⏱️</div>
+            <div class="kpi-content">
+              <div class="kpi-label">Tiempo Promedio</div>
+              <div class="kpi-value" id="kpi-tiempo-promedio">0min</div>
+              <div class="kpi-subtle">Por entrega</div>
+            </div>
+          </div>
+          
+          <div class="kpi-card primary">
+            <div class="kpi-icon">🎯</div>
+            <div class="kpi-content">
+              <div class="kpi-label">Tasa a Tiempo</div>
+              <div class="kpi-value" id="kpi-tasa-tiempo">0%</div>
+              <div class="kpi-progress">
+                <div class="progress-bar" id="progress-tasa-tiempo" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gráficos y Distribución -->
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h3>Distribución de Pedidos</h3>
+            <canvas id="chart-pedidos" width="400" height="200"></canvas>
+          </div>
+          
+          <div class="chart-card">
+            <h3>Entregas por Hora</h3>
+            <canvas id="chart-horario" width="400" height="200"></canvas>
+          </div>
+          
+          <div class="stats-summary">
+            <h3>Zonas con mayor demanda</h3>
+            <div id="zonas-calor-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: RENDIMIENTO POR DOMICILIARIO -->
+    <div class="tab-content" id="tab-rendimiento">
+      <div class="rendimiento-container">
+        <div class="rendimiento-header">
+          <h2>Rendimiento por Domiciliario</h2>
+          <div class="filter-controls">
+            <select id="periodo-filter">
+              <option value="hoy">Hoy</option>
+              <option value="semana">Esta semana</option>
+              <option value="mes">Este mes</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Tabla de rendimiento -->
+        <div class="table-wrapper">
+          <table class="rendimiento-table">
+            <thead>
+              <tr>
+                <th>Domiciliario</th>
+                <th>Pedidos Completados</th>
+                <th>Tiempo Promedio</th>
+                <th>Calificación</th>
+                <th>Bonificación Estimada</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="rendimiento-table-body"></tbody>
+          </table>
+        </div>
+
+        <!-- Top Performers -->
+        <div class="top-performers">
+          <h3>🏆 Top Domiciliarios del Mes</h3>
+          <div class="top-performers-grid" id="top-performers"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     DRIVER APP
+═════════════════════════════════════════════════════ -->
+<div id="driver-page" class="page">
+  <nav class="driver-nav">
+    <div class="nav-info">
+      <h1 id="driver-name-nav">—</h1>
+      <p>Domiciliario</p>
+    </div>
+    
+    <div class="driver-nav-stats">
+      <div class="driver-stat-mini">
+        <span>⭐</span>
+        <span id="driver-rating">4.8</span>
+      </div>
+      <div class="driver-stat-mini">
+        <span>📦</span>
+        <span id="driver-today-deliveries">0</span>
+      </div>
+    </div>
+    
+    <button class="btn btn-sm" onclick="handleLogout()">
+      Salir
+    </button>
+  </nav>
+
+  <div class="driver-content">
+    <!-- Status Card (igual que antes) -->
+    <div class="status-card">
+      <div class="status-icon-wrap icon-inactive" id="status-icon-wrap">
+        <span id="status-icon">🚴</span>
+      </div>
+      <div class="status-title" id="status-title">Inactivo</div>
+      <div class="status-sub" id="status-subtitle">Presiona el botón para iniciar tu ruta</div>
+      <button class="toggle-btn toggle-inactive" id="toggle-btn">
+        🚀 Iniciar ruta
+      </button>
+    </div>
+
+    <!-- Nueva: Próximo pedido asignado -->
+    <div class="next-delivery-card" id="next-delivery" style="display:none;">
+      <div class="delivery-header">
+        <span class="delivery-icon">🛵</span>
+        <span class="delivery-title">Próxima entrega</span>
+        <span class="delivery-timer" id="delivery-timer">--:--</span>
+      </div>
+      <div class="delivery-details">
+        <div class="delivery-address">
+          <strong>📍 Recoger en:</strong> <span id="pickup-address">—</span>
+        </div>
+        <div class="delivery-address">
+          <strong>🎯 Entregar en:</strong> <span id="dropoff-address">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="geo-warning" id="geo-warning">
+      ℹ️ Usando ubicación simulada para pruebas
+    </div>
+
+    <!-- Signal strength (nuevo) -->
+    <div class="signal-strength-card">
+      <div class="signal-header">
+        <span>📡 Señal GPS</span>
+        <span id="signal-strength-value">Excelente</span>
+      </div>
+      <div class="signal-strength">
+        <div class="signal-bar active"></div>
+        <div class="signal-bar active"></div>
+        <div class="signal-bar active"></div>
+        <div class="signal-bar active"></div>
+        <div class="signal-bar"></div>
+      </div>
+    </div>
+
+    <!-- Stats Grid (mejorado) -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Actualizaciones</div>
+        <div class="stat-value" id="updates-count">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pedidos Hoy</div>
+        <div class="stat-value" id="driver-deliveries-today">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tiempo en ruta</div>
+        <div class="stat-value" id="route-time">00:00</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Última actualiz.</div>
+        <div class="stat-value" id="last-update-time" style="font-size:0.9375rem;">—</div>
+      </div>
+    </div>
+
+    <!-- Location Card -->
+    <div class="location-card">
+      <div class="location-header">Ubicación actual</div>
+      <div class="coord-row">
+        <span class="coord-label">Latitud</span>
+        <span class="coord-value" id="driver-lat">—</span>
+      </div>
+      <div class="coord-row">
+        <span class="coord-label">Longitud</span>
+        <span class="coord-value" id="driver-lng">—</span>
+      </div>
+      <div class="coord-row">
+        <span class="coord-label">Estado</span>
+        <span class="coord-value" id="driver-status-text">⏸ Pausado</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
